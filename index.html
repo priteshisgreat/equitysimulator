@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Immersive ESOP Calculator</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- Canvas Confetti -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        :root {
+            --glass-border: rgba(255, 255, 255, 0.4);
+            --glass-bg: rgba(255, 255, 255, 0.7);
+            --glass-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.15);
+        }
+
+        html.dark {
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --glass-bg: rgba(15, 23, 42, 0.6);
+            --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.5);
+        }
+
+        body { 
+            font-family: 'Plus Jakarta Sans', sans-serif; 
+            transition: background-color 0.5s ease, color 0.5s ease;
+        }
+
+        /* Glassmorphism Utilities */
+        .glass-panel {
+            background: var(--glass-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--glass-border);
+            box-shadow: var(--glass-shadow);
+        }
+
+        /* Custom Scrollbar */
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background-color: rgba(156, 163, 175, 0.5); border-radius: 20px; }
+        
+        /* Input Styling */
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+        
+        .input-group:focus-within label { color: #3b82f6; }
+        .input-group:focus-within i { color: #3b82f6; }
+        
+        /* Range Slider */
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 20px;
+            width: 20px;
+            border-radius: 50%;
+            background: #3b82f6;
+            margin-top: -8px;
+            box-shadow: 0 0 10px rgba(59, 130, 246, 0.5);
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+        input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: #cbd5e1;
+            border-radius: 2px;
+        }
+        html.dark input[type=range]::-webkit-slider-runnable-track { background: #334155; }
+
+        /* Animations */
+        .animate-fade-up { animation: fadeUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards; opacity: 0; transform: translateY(20px); }
+        @keyframes fadeUp { to { opacity: 1; transform: translateY(0); } }
+        
+        .blob { 
+            position: absolute; 
+            border-radius: 50%; 
+            filter: blur(80px); 
+            opacity: 0.5; 
+            z-index: -1; 
+            animation: float 20s ease-in-out infinite alternate; 
+        }
+        @keyframes float { 
+            0% { transform: translate(0, 0) scale(1) rotate(0deg); } 
+            50% { transform: translate(50px, -30px) scale(1.1) rotate(10deg); } 
+            100% { transform: translate(-20px, 40px) scale(0.9) rotate(-5deg); } 
+        }
+        
+        .gradient-text {
+            background-clip: text;
+            -webkit-background-clip: text;
+            color: transparent;
+            background-image: linear-gradient(135deg, #3b82f6, #06b6d4);
+        }
+        html.dark .gradient-text {
+            background-image: linear-gradient(135deg, #60a5fa, #2dd4bf);
+        }
+
+        /* Number Rolling Transition */
+        .rolling-number {
+            font-variant-numeric: tabular-nums;
+            transition: color 0.2s;
+        }
+    </style>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        slate: { 850: '#1e293b', 900: '#0f172a', 950: '#020617' }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen overflow-x-hidden selection:bg-blue-200 dark:selection:bg-blue-900">
+
+    <!-- Theme Toggle -->
+    <button id="themeToggle" class="fixed top-6 right-6 z-50 p-3 rounded-full glass-panel hover:scale-110 transition-transform duration-200 group">
+        <i class="fas fa-sun text-orange-400 dark:hidden text-xl"></i>
+        <i class="fas fa-moon text-blue-300 hidden dark:block text-xl"></i>
+    </button>
+
+    <!-- Background Blobs -->
+    <div class="fixed inset-0 overflow-hidden pointer-events-none">
+        <div class="blob bg-blue-300 dark:bg-blue-900 w-[500px] h-[500px] top-[-100px] left-[-100px] mix-blend-multiply dark:mix-blend-screen opacity-30"></div>
+        <div class="blob bg-teal-300 dark:bg-teal-900 w-[600px] h-[600px] top-[20%] right-[-150px] mix-blend-multiply dark:mix-blend-screen opacity-30" style="animation-delay: -5s"></div>
+        <div class="blob bg-purple-300 dark:bg-indigo-900 w-[400px] h-[400px] bottom-[-50px] left-[30%] mix-blend-multiply dark:mix-blend-screen opacity-30" style="animation-delay: -10s"></div>
+    </div>
+
+    <main class="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        
+        <!-- Header -->
+        <div class="w-full mb-12 text-center space-y-4 animate-fade-up">
+            <div class="inline-flex items-center justify-center px-4 py-1.5 mb-2 rounded-full bg-blue-50 dark:bg-slate-900 border border-blue-100 dark:border-slate-800 text-blue-600 dark:text-blue-400 text-xs font-bold uppercase tracking-widest shadow-sm">
+                <span class="flex h-2 w-2 rounded-full bg-blue-500 mr-2 animate-pulse"></span>
+                Wealth Simulator
+            </div>
+            <h1 class="text-5xl md:text-7xl font-extrabold tracking-tight text-slate-900 dark:text-white mb-2">
+                ESOP <span class="gradient-text">Calculator</span>
+            </h1>
+            <p class="text-lg text-slate-600 dark:text-slate-400 max-w-2xl mx-auto leading-relaxed font-light">
+                Visualize your equity's future. Simulate vesting schedules, tax implications, and growth scenarios in real-time.
+            </p>
+        </div>
+
+        <div class="grid lg:grid-cols-12 gap-8 items-start">
+            
+            <!-- LEFT COLUMN: Inputs -->
+            <div class="lg:col-span-4 glass-panel rounded-2xl sticky top-6 animate-fade-up" style="animation-delay: 100ms">
+                <div class="p-6 border-b border-slate-200/50 dark:border-slate-700/50 flex justify-between items-center">
+                    <h2 class="flex items-center gap-3 text-xl font-bold">
+                        <div class="p-2 bg-blue-100 dark:bg-blue-900/50 rounded-lg text-blue-600 dark:text-blue-400">
+                            <i class="fas fa-sliders-h"></i>
+                        </div>
+                        Parameters
+                    </h2>
+                </div>
+                
+                <div class="p-6 space-y-8 max-h-[calc(100vh-12rem)] overflow-y-auto custom-scrollbar" id="inputForm">
+                    
+                    <!-- Section 1 -->
+                    <div class="space-y-4">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2 mb-4">
+                            Stock Details
+                        </h3>
+                        
+                        <!-- Options -->
+                        <div class="input-group">
+                            <label class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1 block transition-colors">Total Options</label>
+                            <div class="relative">
+                                <i class="fas fa-layer-group absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 transition-colors"></i>
+                                <input type="number" id="optionsNumber" value="1000" class="w-full pl-10 pr-4 py-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all font-medium">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-4">
+                            <!-- Grant Price -->
+                            <div class="input-group">
+                                <label class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1 block">Grant Price</label>
+                                <div class="relative">
+                                    <i class="fas fa-tag absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                                    <input type="number" id="grantPrice" value="10" class="w-full pl-10 pr-4 py-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all font-medium">
+                                </div>
+                            </div>
+                            <!-- Current FMV -->
+                            <div class="input-group">
+                                <label class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1 block">Current FMV</label>
+                                <div class="relative">
+                                    <i class="fas fa-chart-line absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                                    <input type="number" id="fmv" value="20" class="w-full pl-10 pr-4 py-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all font-medium">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Target Sell Price -->
+                        <div class="input-group">
+                            <label class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1 block">Target Sell Price</label>
+                            <div class="relative">
+                                <i class="fas fa-bullseye absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                                <input type="number" id="sellingPrice" value="30" class="w-full pl-10 pr-4 py-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all font-medium">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="h-px bg-slate-200 dark:bg-slate-700"></div>
+
+                    <!-- Section 2: Taxes & Vesting -->
+                    <div class="space-y-4">
+                        <!-- Income Tax Slider -->
+                        <div class="input-group">
+                            <label class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1 block">Income Tax</label>
+                            <input type="range" id="taxRateSlider" min="5" max="100" value="30" step="5" class="w-full">
+                            <div class="flex justify-between text-xs text-slate-400 px-1">
+                                <span>5%</span>
+                                <span id="taxRateDisplayValue" class="text-blue-500 font-bold">30%</span>
+                                <span>100%</span>
+                            </div>
+                            <input type="hidden" id="taxRate" value="0.30">
+                        </div>
+
+                        <!-- Cap Gains Tax Slider -->
+                        <div class="input-group">
+                            <label class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1 block">Cap Gains Tax</label>
+                            <input type="range" id="capitalGainsTaxRateSlider" min="5" max="100" value="20" step="5" class="w-full">
+                            <div class="flex justify-between text-xs text-slate-400 px-1">
+                                <span>5%</span>
+                                <span id="capitalGainsTaxRateDisplayValue" class="text-blue-500 font-bold">20%</span>
+                                <span>100%</span>
+                            </div>
+                            <input type="hidden" id="capitalGainsTaxRate" value="0.20">
+                        </div>
+
+                        <!-- Vesting Period Slider -->
+                        <div class="input-group">
+                            <label class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1 block">Vesting Period (Years)</label>
+                            <input type="range" id="vestingPeriodSlider" min="1" max="10" value="4" step="1" class="w-full">
+                            <div class="flex justify-between text-xs text-slate-400 px-1">
+                                <span>1 Yr</span>
+                                <span id="vestingDisplayValue" class="text-blue-500 font-bold">4 Yrs</span>
+                                <span>10 Yrs</span>
+                            </div>
+                            <input type="hidden" id="vestingPeriod" value="4">
+                        </div>
+                    </div>
+
+                    <div class="h-px bg-slate-200 dark:bg-slate-700"></div>
+
+                    <!-- Currency -->
+                    <div class="space-y-2">
+                         <label class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1 block">Display Currency</label>
+                        <div class="relative">
+                             <i class="fas fa-coins absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                            <select id="displayCurrency" class="w-full pl-10 pr-4 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none appearance-none cursor-pointer">
+                                <option value="USD">USD - US Dollar ($)</option>
+                                <option value="INR">INR - Indian Rupee (₹)</option>
+                                <option value="EUR">EUR - Euro (€)</option>
+                                <option value="GBP">GBP - British Pound (£)</option>
+                                <option value="SGD">SGD - Singapore Dollar ($)</option>
+                            </select>
+                        </div>
+                        <div id="exchangeRateContainer" class="hidden mt-2 animate-fade-up">
+                            <label class="text-xs font-semibold text-slate-500 uppercase">Exchange Rate (1 USD = ?)</label>
+                            <input type="number" id="exchangeRate" value="1.0" class="w-full mt-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- RIGHT COLUMN: Results -->
+            <div class="lg:col-span-8 space-y-6">
+                
+                <!-- Hero Result Card -->
+                <div class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-blue-600 via-blue-500 to-teal-400 shadow-2xl p-8 md:p-12 text-white animate-fade-up transform transition-transform hover:scale-[1.01] duration-300" style="animation-delay: 200ms">
+                    <!-- Glass Texture Overlay -->
+                    <div class="absolute inset-0 bg-white/10 backdrop-blur-[2px]"></div>
+                    
+                    <div class="relative z-10 flex flex-col md:flex-row justify-between items-start md:items-end gap-6">
+                        <div>
+                            <h3 class="text-blue-100 font-medium text-lg mb-2 flex items-center gap-2 opacity-90">
+                                <i class="fas fa-wallet"></i> Net Profit After All Taxes
+                            </h3>
+                            <div class="rolling-number text-5xl md:text-7xl font-extrabold tracking-tight drop-shadow-lg" id="finalProfitDisplay">
+                                $0
+                            </div>
+                            <div class="mt-4 flex flex-wrap gap-3">
+                                <div class="px-3 py-1 bg-white/20 backdrop-blur-md rounded-full border border-white/20 text-sm font-medium">
+                                    <i class="fas fa-chart-line mr-1"></i> <span id="rorDisplay">0%</span> Return
+                                </div>
+                                <div class="px-3 py-1 bg-white/20 backdrop-blur-md rounded-full border border-white/20 text-sm font-medium">
+                                    <i class="far fa-clock mr-1"></i> <span id="vestingDisplay">4</span> Year Horizon
+                                </div>
+                            </div>
+                        </div>
+                        <div class="hidden md:block">
+                            <!-- Subtle decorative icon -->
+                            <i class="fas fa-hand-holding-dollar text-9xl text-white opacity-10 transform rotate-12"></i>
+                        </div>
+                    </div>
+
+                    <!-- Decorative circles -->
+                    <div class="absolute top-0 right-0 -mt-20 -mr-20 w-80 h-80 bg-white/20 rounded-full blur-3xl pointer-events-none mix-blend-overlay"></div>
+                    <div class="absolute bottom-0 left-0 -mb-20 -ml-20 w-60 h-60 bg-teal-300/30 rounded-full blur-3xl pointer-events-none mix-blend-overlay"></div>
+                </div>
+
+                <!-- Secondary Stats -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- Tax Card -->
+                    <div class="glass-panel p-6 rounded-2xl animate-fade-up hover:border-red-300/50 transition-colors" style="animation-delay: 300ms">
+                        <div class="flex justify-between items-start mb-4">
+                            <div>
+                                <p class="text-sm font-semibold text-slate-500 dark:text-slate-400">Total Taxes</p>
+                                <p class="text-2xl font-bold text-red-500 dark:text-red-400 mt-1 rolling-number" id="totalTaxesDisplay">$0</p>
+                            </div>
+                            <div class="p-3 bg-red-50 dark:bg-red-900/20 rounded-xl text-red-500">
+                                <i class="fas fa-file-invoice-dollar text-xl"></i>
+                            </div>
+                        </div>
+                        <div class="w-full bg-slate-100 dark:bg-slate-700 h-2 rounded-full overflow-hidden flex">
+                            <div id="incomeTaxBar" class="bg-red-400 h-full" style="width: 50%"></div>
+                            <div id="cgtBar" class="bg-orange-400 h-full" style="width: 30%"></div>
+                        </div>
+                        <p class="text-xs mt-2 text-slate-500 dark:text-slate-400 flex justify-between" id="taxBreakdown">
+                            <span>Income Tax</span> <span>CGT</span>
+                        </p>
+                    </div>
+                    
+                    <!-- Gross Value Card -->
+                    <div class="glass-panel p-6 rounded-2xl animate-fade-up hover:border-emerald-300/50 transition-colors" style="animation-delay: 400ms">
+                        <div class="flex justify-between items-start mb-4">
+                            <div>
+                                <p class="text-sm font-semibold text-slate-500 dark:text-slate-400">Gross Value</p>
+                                <p class="text-2xl font-bold text-slate-800 dark:text-slate-200 mt-1 rolling-number" id="grossValueDisplay">$0</p>
+                            </div>
+                            <div class="p-3 bg-emerald-50 dark:bg-emerald-900/20 rounded-xl text-emerald-500">
+                                <i class="fas fa-piggy-bank text-xl"></i>
+                            </div>
+                        </div>
+                         <div class="flex items-center gap-2 text-xs text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/10 px-3 py-2 rounded-lg">
+                            <i class="fas fa-arrow-up"></i>
+                            <span>Pre-tax value generated from assets</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Chart Section -->
+                <div class="glass-panel rounded-2xl p-6 animate-fade-up" style="animation-delay: 500ms">
+                    <div class="flex justify-between items-center mb-6">
+                        <div>
+                            <h3 class="font-bold text-lg text-slate-800 dark:text-white">Growth Projection</h3>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">Estimated Net Gain at different exit prices</p>
+                        </div>
+                    </div>
+                    <div class="h-[350px] w-full relative">
+                        <canvas id="growthChart"></canvas>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // --- Dark Mode Logic ---
+        const themeToggle = document.getElementById('themeToggle');
+        const html = document.documentElement;
+        
+        // Check system preference
+        if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+            html.classList.add('dark');
+        }
+
+        themeToggle.addEventListener('click', () => {
+            html.classList.toggle('dark');
+        });
+
+        // --- State Management ---
+        let chartInstance = null;
+        let confettiTriggered = false; // To prevent spamming confetti
+        
+        const state = {
+            optionsNumber: 1000,
+            grantPrice: 10,
+            fmv: 20,
+            sellingPrice: 30,
+            vestingPeriod: 4,
+            taxRate: 0.30,
+            capitalGainsTaxRate: 0.20,
+            displayCurrency: 'USD',
+            exchangeRate: 1.0
+        };
+
+        // --- DOM Elements ---
+        const els = {
+            optionsNumber: document.getElementById('optionsNumber'),
+            grantPrice: document.getElementById('grantPrice'),
+            fmv: document.getElementById('fmv'),
+            sellingPrice: document.getElementById('sellingPrice'),
+            vestingPeriod: document.getElementById('vestingPeriod'),
+            vestingPeriodSlider: document.getElementById('vestingPeriodSlider'),
+            vestingDisplayValue: document.getElementById('vestingDisplayValue'),
+            taxRate: document.getElementById('taxRate'),
+            taxRateSlider: document.getElementById('taxRateSlider'),
+            taxRateDisplayValue: document.getElementById('taxRateDisplayValue'),
+            capitalGainsTaxRate: document.getElementById('capitalGainsTaxRate'),
+            capitalGainsTaxRateSlider: document.getElementById('capitalGainsTaxRateSlider'),
+            capitalGainsTaxRateDisplayValue: document.getElementById('capitalGainsTaxRateDisplayValue'),
+            displayCurrency: document.getElementById('displayCurrency'),
+            exchangeRate: document.getElementById('exchangeRate'),
+            exchangeRateContainer: document.getElementById('exchangeRateContainer'),
+            
+            // Displays
+            finalProfit: document.getElementById('finalProfitDisplay'),
+            ror: document.getElementById('rorDisplay'),
+            vesting: document.getElementById('vestingDisplay'),
+            totalTaxes: document.getElementById('totalTaxesDisplay'),
+            taxBreakdown: document.getElementById('taxBreakdown'),
+            grossValue: document.getElementById('grossValueDisplay'),
+            incomeTaxBar: document.getElementById('incomeTaxBar'),
+            cgtBar: document.getElementById('cgtBar')
+        };
+
+        // --- Formatters & Animation Helpers ---
+        
+        // Counter Animation class for smooth number transitions
+        class NumberAnimator {
+            constructor(element) {
+                this.element = element;
+                this.currentValue = 0;
+                this.targetValue = 0;
+                this.animationId = null;
+                this.currency = 'USD';
+                this.rate = 1;
+            }
+
+            format(val) {
+                const converted = val * this.rate;
+                
+                if (this.currency === 'INR') {
+                    // Custom INR logic for Cr/Lakh
+                    if (converted >= 10000000) return `₹${(converted / 10000000).toFixed(2)} Cr`;
+                    if (converted >= 100000) return `₹${(converted / 100000).toFixed(2)} L`;
+                    return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(converted);
+                }
+
+                return new Intl.NumberFormat('en-US', {
+                    style: 'currency',
+                    currency: this.currency,
+                    maximumFractionDigits: 0
+                }).format(converted);
+            }
+
+            update(newValue, currency, rate) {
+                this.targetValue = newValue;
+                this.currency = currency;
+                this.rate = rate;
+
+                // Simple linear interpolation for smoothness
+                const animate = () => {
+                    const diff = this.targetValue - this.currentValue;
+                    if (Math.abs(diff) < 1) {
+                        this.currentValue = this.targetValue;
+                        this.element.textContent = this.format(this.currentValue);
+                        return;
+                    }
+                    
+                    // Speed is proportional to distance
+                    this.currentValue += diff * 0.1;
+                    this.element.textContent = this.format(this.currentValue);
+                    this.animationId = requestAnimationFrame(animate);
+                };
+                
+                cancelAnimationFrame(this.animationId);
+                animate();
+            }
+        }
+
+        const profitAnimator = new NumberAnimator(els.finalProfit);
+        const taxAnimator = new NumberAnimator(els.totalTaxes);
+        const grossAnimator = new NumberAnimator(els.grossValue);
+
+        // --- Main Calculation Logic ---
+        function calculate() {
+            // Update State
+            state.optionsNumber = parseFloat(els.optionsNumber.value) || 0;
+            state.grantPrice = parseFloat(els.grantPrice.value) || 0;
+            state.fmv = parseFloat(els.fmv.value) || 0;
+            state.sellingPrice = parseFloat(els.sellingPrice.value) || 0;
+            state.vestingPeriod = parseFloat(els.vestingPeriod.value) || 0;
+            state.taxRate = parseFloat(els.taxRate.value) || 0;
+            state.capitalGainsTaxRate = parseFloat(els.capitalGainsTaxRate.value) || 0;
+            state.displayCurrency = els.displayCurrency.value;
+            state.exchangeRate = parseFloat(els.exchangeRate.value) || 1;
+
+            // UI Toggles
+            if (state.displayCurrency !== 'USD') {
+                els.exchangeRateContainer.classList.remove('hidden');
+            } else {
+                els.exchangeRateContainer.classList.add('hidden');
+                state.exchangeRate = 1;
+            }
+
+            // Sync Sliders
+            els.vestingDisplayValue.textContent = `${state.vestingPeriod} Yrs`;
+
+            // Math
+            const exerciseCost = state.optionsNumber * state.grantPrice;
+            const gainAtExercise = (state.fmv - state.grantPrice) * state.optionsNumber;
+            const incomeTax = Math.max(0, gainAtExercise * state.taxRate);
+            
+            const saleProceeds = state.optionsNumber * state.sellingPrice;
+            // Profit logic: (Sell Price - Grant Price)*Options - Taxes
+            // BUT: Taxes = Income Tax (on FMV-Grant) + CGT (on Sell-FMV)
+            
+            const capitalGain = Math.max(0, (state.sellingPrice - state.fmv) * state.optionsNumber);
+            const capitalGainsTax = capitalGain * state.capitalGainsTaxRate;
+
+            const totalTaxes = incomeTax + capitalGainsTax;
+            const grossProfit = Math.max(0, saleProceeds - exerciseCost); // Gross money made above cost
+            const finalNetProfit = grossProfit - totalTaxes;
+
+            // Update Animators
+            profitAnimator.update(finalNetProfit, state.displayCurrency, state.exchangeRate);
+            taxAnimator.update(totalTaxes, state.displayCurrency, state.exchangeRate);
+            grossAnimator.update(grossProfit, state.displayCurrency, state.exchangeRate);
+            
+            // Update Static Text
+            els.ror.textContent = (exerciseCost > 0 && state.vestingPeriod > 0) 
+                ? ((Math.pow((finalNetProfit + exerciseCost) / exerciseCost, 1/state.vestingPeriod) - 1) * 100).toFixed(1) + '%' 
+                : '0%';
+            els.vesting.textContent = state.vestingPeriod;
+            
+            const iTaxStr = taxAnimator.format(incomeTax/state.exchangeRate); // Quick hack to use formatter
+            const cgtStr = taxAnimator.format(capitalGainsTax/state.exchangeRate);
+            els.taxBreakdown.innerHTML = `<span class="text-red-400">Income: ${iTaxStr}</span> <span class="text-orange-400">CGT: ${cgtStr}</span>`;
+
+            // Update Tax Bars
+            const totalTaxVal = incomeTax + capitalGainsTax;
+            if(totalTaxVal > 0) {
+                els.incomeTaxBar.style.width = `${(incomeTax / totalTaxVal) * 100}%`;
+                els.cgtBar.style.width = `${(capitalGainsTax / totalTaxVal) * 100}%`;
+            }
+
+            // Confetti Trigger (Threshold: 1 Million of whatever currency unit)
+            const threshold = 1000000;
+            if (finalNetProfit * state.exchangeRate > threshold && !confettiTriggered) {
+                triggerConfetti();
+                confettiTriggered = true;
+            } else if (finalNetProfit * state.exchangeRate < threshold) {
+                confettiTriggered = false; // Reset if they go below
+            }
+
+            updateChart();
+        }
+
+        // --- Chart Logic ---
+        function updateChart() {
+            const ctx = document.getElementById('growthChart').getContext('2d');
+            
+            // Generate data points
+            // Range: From Grant Price to 2x Selling Price
+            const steps = 10;
+            const maxRange = Math.max(state.sellingPrice * 1.5, state.fmv * 1.5, state.grantPrice * 2);
+            const stepSize = (maxRange - state.grantPrice) / steps;
+
+            const labels = [];
+            const netData = [];
+            const grossData = [];
+
+            for (let i = 0; i <= steps; i++) {
+                const simPrice = state.grantPrice + (i * stepSize);
+                labels.push(profitAnimator.format(simPrice)); // Use label formatter
+
+                // Calc for this point
+                const simExGain = (state.fmv - state.grantPrice) * state.optionsNumber;
+                const simIT = Math.max(0, simExGain * state.taxRate);
+                const simCG = Math.max(0, (simPrice - state.fmv) * state.optionsNumber);
+                const simCGT = simCG * state.capitalGainsTaxRate;
+                const simGross = (simPrice - state.grantPrice) * state.optionsNumber;
+                const simNet = Math.max(0, simGross - simIT - simCGT);
+
+                netData.push(simNet * state.exchangeRate);
+                grossData.push(simGross * state.exchangeRate);
+            }
+
+            const isDark = html.classList.contains('dark');
+            const gridColor = isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.05)';
+            const textColor = isDark ? '#94a3b8' : '#64748b';
+
+            if (chartInstance) {
+                chartInstance.data.labels = labels;
+                chartInstance.data.datasets[0].data = netData;
+                chartInstance.data.datasets[1].data = grossData;
+                chartInstance.options.scales.x.grid.color = gridColor;
+                chartInstance.options.scales.x.ticks.color = textColor;
+                chartInstance.update('none'); // Update without full re-render for performance
+            } else {
+                // Gradient for Net Gain
+                const gradient = ctx.createLinearGradient(0, 0, 0, 400);
+                gradient.addColorStop(0, 'rgba(59, 130, 246, 0.5)'); // Blue
+                gradient.addColorStop(1, 'rgba(59, 130, 246, 0.0)');
+
+                chartInstance = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: labels,
+                        datasets: [
+                            {
+                                label: 'Net Profit',
+                                data: netData,
+                                borderColor: '#3b82f6',
+                                backgroundColor: gradient,
+                                borderWidth: 3,
+                                fill: true,
+                                tension: 0.4,
+                                pointRadius: 0,
+                                pointHoverRadius: 6
+                            },
+                            {
+                                label: 'Gross Value',
+                                data: grossData,
+                                borderColor: '#cbd5e1',
+                                borderDash: [5, 5],
+                                borderWidth: 2,
+                                fill: false,
+                                tension: 0.4,
+                                pointRadius: 0,
+                                pointHoverRadius: 0
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        interaction: {
+                            mode: 'index',
+                            intersect: false,
+                        },
+                        plugins: {
+                            legend: { display: true, labels: { color: textColor } },
+                            tooltip: {
+                                backgroundColor: isDark ? 'rgba(15, 23, 42, 0.9)' : 'rgba(255, 255, 255, 0.9)',
+                                titleColor: isDark ? '#fff' : '#1e293b',
+                                bodyColor: isDark ? '#cbd5e1' : '#475569',
+                                borderColor: isDark ? '#334155' : '#e2e8f0',
+                                borderWidth: 1,
+                                padding: 10,
+                                displayColors: true,
+                                callbacks: {
+                                    label: function(context) {
+                                        let label = context.dataset.label || '';
+                                        if (label) label += ': ';
+                                        if (context.parsed.y !== null) {
+                                            label += new Intl.NumberFormat(state.displayCurrency === 'INR' ? 'en-IN' : 'en-US', { style: 'currency', currency: state.displayCurrency, maximumFractionDigits: 0 }).format(context.parsed.y);
+                                        }
+                                        return label;
+                                    }
+                                }
+                            }
+                        },
+                        scales: {
+                            x: {
+                                grid: { color: gridColor, drawBorder: false },
+                                ticks: { color: textColor, maxTicksLimit: 5 }
+                            },
+                            y: {
+                                display: false
+                            }
+                        }
+                    }
+                });
+            }
+        }
+
+        // --- Confetti ---
+        function triggerConfetti() {
+            var duration = 3000;
+            var animationEnd = Date.now() + duration;
+            var defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 0 };
+
+            var random = function(min, max) { return Math.random() * (max - min) + min; };
+
+            var interval = setInterval(function() {
+                var timeLeft = animationEnd - Date.now();
+
+                if (timeLeft <= 0) {
+                    return clearInterval(interval);
+                }
+
+                var particleCount = 50 * (timeLeft / duration);
+                confetti(Object.assign({}, defaults, { particleCount, origin: { x: random(0.1, 0.3), y: Math.random() - 0.2 } }));
+                confetti(Object.assign({}, defaults, { particleCount, origin: { x: random(0.7, 0.9), y: Math.random() - 0.2 } }));
+            }, 250);
+        }
+
+        // --- Event Listeners ---
+
+        // Tax Rate Slider
+        els.taxRateSlider.addEventListener('input', (e) => {
+            const percentValue = parseInt(e.target.value);
+            els.taxRate.value = percentValue / 100;
+            els.taxRateDisplayValue.textContent = percentValue + '%';
+            calculate();
+        });
+
+        // Capital Gains Tax Rate Slider
+        els.capitalGainsTaxRateSlider.addEventListener('input', (e) => {
+            const percentValue = parseInt(e.target.value);
+            els.capitalGainsTaxRate.value = percentValue / 100;
+            els.capitalGainsTaxRateDisplayValue.textContent = percentValue + '%';
+            calculate();
+        });
+
+        // Vesting Period Slider
+        els.vestingPeriodSlider.addEventListener('input', (e) => {
+            els.vestingPeriod.value = e.target.value;
+            calculate();
+        });
+
+        // Global Calc Listener for all other inputs
+        ['optionsNumber', 'grantPrice', 'fmv', 'sellingPrice', 'displayCurrency', 'exchangeRate'].forEach(id => {
+            document.getElementById(id).addEventListener('input', calculate);
+        });
+
+        // Init
+        calculate();
+
+    </script>
+</body>
+</html>
